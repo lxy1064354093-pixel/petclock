@@ -1,0 +1,66 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Stores user personal information and game progress.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User's display name" },
+        "photoURL": { "type": "string", "description": "User's avatar URL" },
+        "bio": { "type": "string", "description": "User's personal bio" },
+        "coins": { "type": "number", "description": "Total coins earned" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "coins"]
+    },
+    "Pet": {
+      "title": "Pet",
+      "description": "Stores pet data for a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string", "description": "UID of the user who owns this pet" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["cat", "dog", "rabbit"] },
+        "level": { "type": "number" },
+        "xp": { "type": "number" },
+        "maxXp": { "type": "number" },
+        "status": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "type", "level", "xp", "imageUrl"]
+    },
+    "FocusSession": {
+      "title": "Focus Session",
+      "description": "Stores a record of a completed focus session.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "endTime": { "type": "string", "format": "date-time" },
+        "duration": { "type": "number", "description": "Actual duration in minutes" },
+        "targetDuration": { "type": "number", "description": "Intended duration in minutes" },
+        "coinsEarned": { "type": "number" },
+        "status": { "type": "string", "enum": ["success", "failed"] }
+      },
+      "required": ["id", "userId", "startTime", "endTime", "duration", "targetDuration", "coinsEarned", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "UserProfile",
+      "description": "User profile document"
+    },
+    "/pets/{petId}": {
+      "schema": "Pet",
+      "description": "Pet documents"
+    },
+    "/focus_sessions/{sessionId}": {
+      "schema": "FocusSession",
+      "description": "Records of focus sessions"
+    }
+  }
+}

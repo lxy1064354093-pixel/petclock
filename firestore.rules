@@ -1,0 +1,117 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid}
+    // Fields:
+    //   - uid: string (required) - User ID
+    //   - displayName: string (required) - User's name
+    //   - photoURL: string (optional) - Avatar URL
+    //   - bio: string (optional) - Bio
+    //   - coins: number (required) - Coin balance
+    //   - createdAt: timestamp (required) - Creation time
+    //
+    // Collection: pets
+    // Document ID: {petId}
+    // Fields:
+    //   - id: string (required)
+    //   - ownerId: string (required) - Owner's UID
+    //   - name: string (required)
+    //   - type: string (required) - cat, dog, rabbit
+    //   - level: number (required)
+    //   - xp: number (required)
+    //   - maxXp: number (required)
+    //   - status: string (required)
+    //   - imageUrl: string (required)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: focus_sessions
+    // Document ID: {sessionId}
+    // Fields:
+    //   - id: string (required)
+    //   - userId: string (required)
+    //   - startTime: timestamp (required)
+    //   - endTime: timestamp (required)
+    //   - duration: number (required)
+    //   - targetDuration: number (required)
+    //   - coinsEarned: number (required)
+    //   - status: string (required) - success, failed
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.ownerId;
+    }
+
+    function isSessionOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'coins']) &&
+             data.uid is string &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() < 50 &&
+             data.coins is number && data.coins >= 0 &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() < 200)) &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() < 1000));
+    }
+
+    function isValidPet(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'type', 'level', 'xp', 'imageUrl']) &&
+             data.ownerId == request.auth.uid &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 50 &&
+             data.type in ['cat', 'dog', 'rabbit'] &&
+             data.level is number && data.level >= 1 &&
+             data.xp is number && data.xp >= 0 &&
+             data.imageUrl is string && data.imageUrl.size() < 1000;
+    }
+
+    function isValidSession(data) {
+      return data.keys().hasAll(['id', 'userId', 'startTime', 'endTime', 'duration', 'targetDuration', 'coinsEarned', 'status']) &&
+             data.userId == request.auth.uid &&
+             data.startTime is timestamp &&
+             data.endTime is timestamp &&
+             data.duration is number && data.duration >= 0 &&
+             data.targetDuration is number && data.targetDuration > 0 &&
+             data.coinsEarned is number && data.coinsEarned >= 0 &&
+             data.status in ['success', 'failed'];
+    }
+
+    // Rules
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidUser(request.resource.data);
+      allow update: if isOwner(uid) && isValidUser(request.resource.data) && 
+                    request.resource.data.uid == resource.data.uid;
+    }
+
+    match /pets/{petId} {
+      allow read: if isAuthenticated() && (resource.data.ownerId == request.auth.uid);
+      allow create: if isAuthenticated() && request.resource.data.ownerId == request.auth.uid && isValidPet(request.resource.data);
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && 
+                    request.resource.data.ownerId == resource.data.ownerId &&
+                    isValidPet(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /focus_sessions/{sessionId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid && isValidSession(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+  }
+}
